@@ -1,0 +1,62 @@
+{
+  "name": "inkpage-token-saver",
+  "version": "0.1.0",
+  "description": "A local proxy for Claude Code that renders bulky, rarely-changing context (system prompt, tool schemas, old history) into compact PNG pages, so the vision channel carries it in a fraction of the input tokens.",
+  "type": "module",
+  "bin": {
+    "inkpage": "bin/inkpage.js"
+  },
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "files": [
+    "bin/",
+    "dist/",
+    "!dist/**/*.map",
+    "README.md",
+    "LICENSE"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "dev": "tsx watch src/cli.ts serve",
+    "start": "node dist/cli.js serve",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "test:watch": "vitest"
+  },
+  "keywords": [
+    "claude",
+    "claude-code",
+    "anthropic",
+    "token-saver",
+    "context-compression",
+    "vision-tokens",
+    "proxy",
+    "llm-cost"
+  ],
+  "engines": {
+    "node": ">=18"
+  },
+  "license": "MIT",
+  "author": "dev48v",
+  "dependencies": {
+    "@napi-rs/canvas": "^0.1.60"
+  },
+  "devDependencies": {
+    "@types/node": "^22.0.0",
+    "tsx": "^4.19.0",
+    "typescript": "^5.6.0",
+    "vitest": "^2.1.0"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/dev48v/inkpage-token-saver.git"
+  },
+  "homepage": "https://github.com/dev48v/inkpage-token-saver#readme",
+  "bugs": {
+    "url": "https://github.com/dev48v/inkpage-token-saver/issues"
+  }
+}
