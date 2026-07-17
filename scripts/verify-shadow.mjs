@@ -1,0 +1,33 @@
+import http from 'node:http';
+import { spawn } from 'node:child_process';
+import { readFile, rm } from 'node:fs/promises';
+
+const UP=48001, PX=47822;
+const LOG = new URL('./shadow-events.jsonl', import.meta.url).pathname.replace(/^\/([A-Za-z]:)/,'$1');
+let received=null;
+const textTok=s=>Math.ceil((s?.length??0)/4);
+function count(b){let t=0;if(typeof b.system==='string')t+=textTok(b.system);if(Array.isArray(b.tools))t+=textTok(JSON.stringify(b.tools));for(const m of b.messages??[]){if(typeof m.content==='string'){t+=textTok(m.content);continue;}for(const x of m.content??[]){if(x.type==='image')t+=1500;else if(x.type==='text')t+=textTok(x.text);else if(x.type==='tool_result'){if(typeof x.content==='string')t+=textTok(x.content);else for(const c of x.content??[])t+=c.type==='image'?1500:textTok(c.text);}}}return t;}
+const up=http.createServer((req,res)=>{let r='';req.on('data',c=>r+=c);req.on('end',()=>{const b=JSON.parse(r||'{}');if(req.url.endsWith('/count_tokens')){res.writeHead(200,{'content-type':'application/json'});res.end(JSON.stringify({input_tokens:count(b)}));return;}received=b;res.writeHead(200,{'content-type':'application/json'});res.end(JSON.stringify({id:'m',content:[]}));});});
+const body={model:'claude-fable-5',system:'You are helpful. '.repeat(300),messages:[{role:'user',content:[{type:'tool_result',tool_use_id:'t',content:'code line\n'.repeat(700)}]},{role:'user',content:'go'}]};
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+await rm(LOG,{force:true});
+await new Promise(r=>up.listen(UP,'127.0.0.1',r));
+const px=spawn(process.execPath,['dist/cli.js','serve'],{env:{...process.env,INKPAGE_UPSTREAM:`http://127.0.0.1:${UP}`,INKPAGE_MODELS:'claude-fable-5',INKPAGE_MIN_BLOCK_CHARS:'50',INKPAGE_KEEP_RECENT_TURNS:'0',INKPAGE_PORT:String(PX),INKPAGE_EVENTS_LOG:LOG,INKPAGE_SHADOW:'true'},stdio:'inherit'});
+const fail=m=>{console.error('FAIL:',m);px.kill();up.close();process.exit(1);};
+await sleep(1200);
+await fetch(`http://127.0.0.1:${PX}/v1/messages`,{method:'POST',headers:{'content-type':'application/json','x-api-key':'t','anthropic-version':'2023-06-01'},body:JSON.stringify(body)});
+if(!received)fail('no upstream hit');
+const fu=received.messages.find(m=>m.role==='user');
+const hasImg=Array.isArray(fu.content)&&fu.content.some(b=>b.type==='image');
+if(hasImg)fail('SHADOW LEAK: forwarded body was imaged (should be original)');
+if(typeof received.system!=='string'||received.system.length<1000)fail('SHADOW LEAK: system was stubbed');
+await sleep(800);
+const row=(await readFile(LOG,'utf8').catch(()=>'')).trim().split('\n').filter(Boolean).map(JSON.parse).pop();
+if(!row)fail('no measurement row');
+if(!row.shadow)fail('row not marked shadow');
+if(typeof row.baselineTokens!=='number'||typeof row.transformedTokens!=='number')fail('counts missing');
+console.log('\n=== SHADOW PASS ===');
+console.log('forwarded body: ORIGINAL (unimaged, system intact) ✓');
+console.log('measurement row logged + marked shadow ✓');
+console.log(`measured would-delta: ${row.savedTokens} tok (${Math.round(100*row.savedTokens/row.baselineTokens)}%) — sign is the point of shadow mode`);
+px.kill();up.close();await rm(LOG,{force:true});process.exit(0);

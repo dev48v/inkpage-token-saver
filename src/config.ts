@@ -40,6 +40,13 @@ export interface Config {
 
   /** Log a per-request measurement row to `eventsLogPath`. */
   measure: boolean;
+  /**
+   * Shadow mode: compute the rewrite and measure the token delta, but forward
+   * the ORIGINAL body untouched. Lets you learn what inkpage *would* save on
+   * real traffic — on your real model, with your real prompt cache — without
+   * changing a single response. Zero correctness risk.
+   */
+  shadow: boolean;
   /** Where the JSONL measurement log is written. */
   eventsLogPath: string;
 
@@ -64,6 +71,7 @@ const DEFAULTS: Config = {
   minTotalChars: 3000,
   maxPagesPerRequest: 12,
   measure: true,
+  shadow: false,
   eventsLogPath: defaultLogPath(),
   upstream: 'https://api.anthropic.com',
   host: '127.0.0.1',
@@ -129,6 +137,8 @@ function fromEnv(): Partial<Config> {
 
   const measure = envFlag(env.INKPAGE_MEASURE);
   if (measure !== undefined) out.measure = measure;
+  const shadow = envFlag(env.INKPAGE_SHADOW);
+  if (shadow !== undefined) out.shadow = shadow;
   if (env.INKPAGE_EVENTS_LOG) out.eventsLogPath = env.INKPAGE_EVENTS_LOG;
 
   if (env.INKPAGE_UPSTREAM) out.upstream = env.INKPAGE_UPSTREAM.replace(/\/$/, '');

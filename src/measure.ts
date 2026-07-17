@@ -52,6 +52,8 @@ export interface MeasurementRow {
   /** baseline - transformed, when both are known. */
   savedTokens: number | null;
   estimatedUsdSaved: number | null;
+  /** True when this row was produced in shadow mode (original body forwarded). */
+  shadow?: boolean;
 }
 
 /** Append one measurement row as a line of JSON, creating the dir if needed. */

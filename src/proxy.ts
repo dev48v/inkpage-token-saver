@@ -34,7 +34,10 @@ export interface ProxyEvent {
   model?: string;
   status: number;
   durationMs: number;
+  /** True when the FORWARDED body was actually imaged (never true in shadow). */
   transformed: boolean;
+  /** True when a rewrite was computed+measured but not forwarded (shadow mode). */
+  shadow: boolean;
   reason: SkipReason;
   stats?: RewriteStats;
 }
@@ -95,7 +98,11 @@ export function createProxy(config: Config, hooks: ProxyHooks = {}) {
       const rewritten = rewriteBody(parsed, config);
       stats = rewritten.stats;
       if (stats.applied) {
-        outBody = Buffer.from(JSON.stringify(rewritten.body), 'utf8');
+        // Shadow mode forwards the ORIGINAL untouched but still measures the
+        // delta; normal mode forwards the imaged body.
+        if (!config.shadow) {
+          outBody = Buffer.from(JSON.stringify(rewritten.body), 'utf8');
+        }
         if (config.measure) {
           void measure(config, input, parsed, rewritten.body, model, stats, now());
         }
@@ -115,7 +122,8 @@ export function createProxy(config: Config, hooks: ProxyHooks = {}) {
       model,
       status: upstream.status,
       durationMs: Date.now() - started,
-      transformed: Boolean(stats?.applied),
+      transformed: Boolean(stats?.applied) && !config.shadow,
+      shadow: config.shadow && Boolean(stats?.applied),
       reason: elig.reason,
       stats,
     };
@@ -178,6 +186,7 @@ async function measure(
     imagedChars: stats.imagedChars,
     savedTokens: saved,
     estimatedUsdSaved: saved !== null ? tokensToUsd(saved, model) : null,
+    shadow: config.shadow,
   };
   await logMeasurement(config.eventsLogPath, row);
 }
